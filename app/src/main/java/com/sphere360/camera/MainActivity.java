@@ -1,14 +1,14 @@
-
 package com.sphere360.camera;
 
 import android.Manifest;
 import android.content.ContentValues;
 import android.content.pm.PackageManager;
+import android.content.res.ColorStateList;
 import android.graphics.Color;
+import android.graphics.drawable.GradientDrawable;
 import android.os.Bundle;
 import android.provider.MediaStore;
 import android.view.Gravity;
-import android.widget.Button;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 import android.widget.Toast;
@@ -37,7 +37,7 @@ public class MainActivity extends AppCompatActivity {
     private PreviewView previewView;
     private TextView statusText;
     private ImageCapture imageCapture;
-    private Button captureButton;
+    private TextView captureButton;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -63,20 +63,7 @@ public class MainActivity extends AppCompatActivity {
         LinearLayout root = new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL);
         root.setBackgroundColor(Color.rgb(15, 18, 28));
-        root.setPadding(12, 15, 12, 12);
-
-        TextView title = new TextView(this);
-        title.setText("SPHERE 360");
-        title.setTextSize(27);
-        title.setTextColor(Color.WHITE);
-        title.setGravity(Gravity.CENTER);
-        title.setPadding(0, 10, 0, 5);
-
-        TextView subtitle = new TextView(this);
-        subtitle.setText("Spherical Panorama Camera");
-        subtitle.setTextSize(15);
-        subtitle.setTextColor(Color.LTGRAY);
-        subtitle.setGravity(Gravity.CENTER);
+        root.setPadding(8, 8, 8, 12);
 
         previewView = new PreviewView(this);
         previewView.setImplementationMode(
@@ -90,37 +77,45 @@ public class MainActivity extends AppCompatActivity {
                         1
                 );
 
-        previewParams.setMargins(0, 15, 0, 10);
+        previewParams.setMargins(0, 0, 0, 8);
 
         statusText = new TextView(this);
         statusText.setText("Starting camera...");
-        statusText.setTextSize(16);
+        statusText.setTextSize(15);
         statusText.setTextColor(Color.GREEN);
         statusText.setGravity(Gravity.CENTER);
-        statusText.setPadding(0, 10, 0, 10);
+        statusText.setPadding(0, 8, 0, 8);
 
-        captureButton = new Button(this);
-        captureButton.setText("TAKE PHOTO");
-        captureButton.setTextSize(18);
-        captureButton.setTextColor(Color.WHITE);
-        captureButton.setBackgroundTintList(
-                android.content.res.ColorStateList.valueOf(
-                        Color.rgb(105, 65, 220)
-                )
-        );
+        // Circular shutter button
+        captureButton = new TextView(this);
+        captureButton.setText("");
+        captureButton.setGravity(Gravity.CENTER);
+        captureButton.setEnabled(false);
+        captureButton.setContentDescription("Take Photo");
+
+        GradientDrawable circle = new GradientDrawable();
+        circle.setShape(GradientDrawable.OVAL);
+        circle.setColor(Color.WHITE);
+        circle.setStroke(7, Color.rgb(105, 65, 220));
+
+        captureButton.setBackground(circle);
+
+        captureButton.setElevation(8);
 
         captureButton.setOnClickListener(v -> takePhoto());
 
-        root.addView(title);
-        root.addView(subtitle);
+        LinearLayout buttonContainer = new LinearLayout(this);
+        buttonContainer.setGravity(Gravity.CENTER);
+        buttonContainer.setPadding(0, 8, 0, 8);
+
+        buttonContainer.addView(
+                captureButton,
+                new LinearLayout.LayoutParams(76, 76)
+        );
+
         root.addView(previewView, previewParams);
         root.addView(statusText);
-
-        root.addView(captureButton,
-                new LinearLayout.LayoutParams(
-                        LinearLayout.LayoutParams.MATCH_PARENT,
-                        60
-                ));
+        root.addView(buttonContainer);
 
         setContentView(root);
     }
@@ -162,12 +157,12 @@ public class MainActivity extends AppCompatActivity {
                 );
 
                 statusText.setText("● CAMERA READY");
-
                 captureButton.setEnabled(true);
 
             } catch (ExecutionException | InterruptedException e) {
 
                 statusText.setText("Camera error");
+
                 Toast.makeText(
                         this,
                         e.getMessage(),
@@ -190,6 +185,7 @@ public class MainActivity extends AppCompatActivity {
         }
 
         captureButton.setEnabled(false);
+        captureButton.setAlpha(0.5f);
         statusText.setText("Taking photo...");
 
         String filename = "Sphere360_" +
@@ -199,14 +195,17 @@ public class MainActivity extends AppCompatActivity {
                 ).format(System.currentTimeMillis());
 
         ContentValues values = new ContentValues();
+
         values.put(
                 MediaStore.Images.Media.DISPLAY_NAME,
                 filename
         );
+
         values.put(
                 MediaStore.Images.Media.MIME_TYPE,
                 "image/jpeg"
         );
+
         values.put(
                 MediaStore.Images.Media.RELATIVE_PATH,
                 "Pictures/Sphere360"
@@ -230,6 +229,7 @@ public class MainActivity extends AppCompatActivity {
 
                         statusText.setText("● CAMERA READY");
                         captureButton.setEnabled(true);
+                        captureButton.setAlpha(1f);
 
                         Toast.makeText(
                                 MainActivity.this,
@@ -244,6 +244,7 @@ public class MainActivity extends AppCompatActivity {
 
                         statusText.setText("Photo capture failed");
                         captureButton.setEnabled(true);
+                        captureButton.setAlpha(1f);
 
                         Toast.makeText(
                                 MainActivity.this,
@@ -277,4 +278,4 @@ public class MainActivity extends AppCompatActivity {
             }
         }
     }
-}
+    }
