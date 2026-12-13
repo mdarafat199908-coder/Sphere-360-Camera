@@ -1,11 +1,13 @@
+
 package com.sphere360.camera;
 
 import android.Manifest;
+import android.content.ContentValues;
 import android.content.pm.PackageManager;
 import android.graphics.Color;
 import android.os.Bundle;
+import android.provider.MediaStore;
 import android.view.Gravity;
-import android.view.View;
 import android.widget.Button;
 import android.widget.LinearLayout;
 import android.widget.TextView;
@@ -14,6 +16,8 @@ import android.widget.Toast;
 import androidx.annotation.NonNull;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.camera.core.CameraSelector;
+import androidx.camera.core.ImageCapture;
+import androidx.camera.core.ImageCaptureException;
 import androidx.camera.core.Preview;
 import androidx.camera.lifecycle.ProcessCameraProvider;
 import androidx.camera.view.PreviewView;
@@ -22,6 +26,8 @@ import androidx.core.content.ContextCompat;
 
 import com.google.common.util.concurrent.ListenableFuture;
 
+import java.text.SimpleDateFormat;
+import java.util.Locale;
 import java.util.concurrent.ExecutionException;
 
 public class MainActivity extends AppCompatActivity {
@@ -30,6 +36,8 @@ public class MainActivity extends AppCompatActivity {
 
     private PreviewView previewView;
     private TextView statusText;
+    private ImageCapture imageCapture;
+    private Button captureButton;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -40,9 +48,7 @@ public class MainActivity extends AppCompatActivity {
         if (ContextCompat.checkSelfPermission(
                 this, Manifest.permission.CAMERA)
                 == PackageManager.PERMISSION_GRANTED) {
-
             startCamera();
-
         } else {
             ActivityCompat.requestPermissions(
                     this,
@@ -57,18 +63,18 @@ public class MainActivity extends AppCompatActivity {
         LinearLayout root = new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL);
         root.setBackgroundColor(Color.rgb(15, 18, 28));
-        root.setPadding(16, 20, 16, 16);
+        root.setPadding(12, 15, 12, 12);
 
         TextView title = new TextView(this);
         title.setText("SPHERE 360");
         title.setTextSize(27);
         title.setTextColor(Color.WHITE);
         title.setGravity(Gravity.CENTER);
-        title.setPadding(0, 12, 0, 8);
+        title.setPadding(0, 10, 0, 5);
 
         TextView subtitle = new TextView(this);
         subtitle.setText("Spherical Panorama Camera");
-        subtitle.setTextSize(14);
+        subtitle.setTextSize(15);
         subtitle.setTextColor(Color.LTGRAY);
         subtitle.setGravity(Gravity.CENTER);
 
@@ -84,26 +90,26 @@ public class MainActivity extends AppCompatActivity {
                         1
                 );
 
-        previewParams.setMargins(0, 20, 0, 16);
+        previewParams.setMargins(0, 15, 0, 10);
 
         statusText = new TextView(this);
-        statusText.setText("Camera is starting...");
+        statusText.setText("Starting camera...");
+        statusText.setTextSize(16);
         statusText.setTextColor(Color.GREEN);
-        statusText.setTextSize(15);
         statusText.setGravity(Gravity.CENTER);
-        statusText.setPadding(0, 10, 0, 15);
+        statusText.setPadding(0, 10, 0, 10);
 
-        Button captureButton = new Button(this);
-        captureButton.setText("360° CAPTURE");
-        captureButton.setTextSize(16);
-
-        captureButton.setOnClickListener(v ->
-                Toast.makeText(
-                        this,
-                        "360° capture feature is coming next!",
-                        Toast.LENGTH_SHORT
-                ).show()
+        captureButton = new Button(this);
+        captureButton.setText("TAKE PHOTO");
+        captureButton.setTextSize(18);
+        captureButton.setTextColor(Color.WHITE);
+        captureButton.setBackgroundTintList(
+                android.content.res.ColorStateList.valueOf(
+                        Color.rgb(105, 65, 220)
+                )
         );
+
+        captureButton.setOnClickListener(v -> takePhoto());
 
         root.addView(title);
         root.addView(subtitle);
@@ -123,15 +129,13 @@ public class MainActivity extends AppCompatActivity {
 
         statusText.setText("Starting camera...");
 
-        ListenableFuture<ProcessCameraProvider> cameraFuture =
+        ListenableFuture<ProcessCameraProvider> future =
                 ProcessCameraProvider.getInstance(this);
 
-        cameraFuture.addListener(() -> {
+        future.addListener(() -> {
 
             try {
-
-                ProcessCameraProvider cameraProvider =
-                        cameraFuture.get();
+                ProcessCameraProvider provider = future.get();
 
                 Preview preview = new Preview.Builder().build();
 
@@ -139,30 +143,116 @@ public class MainActivity extends AppCompatActivity {
                         previewView.getSurfaceProvider()
                 );
 
-                CameraSelector cameraSelector =
+                imageCapture = new ImageCapture.Builder()
+                        .setCaptureMode(
+                                ImageCapture.CAPTURE_MODE_MINIMIZE_LATENCY
+                        )
+                        .build();
+
+                CameraSelector selector =
                         CameraSelector.DEFAULT_BACK_CAMERA;
 
-                cameraProvider.unbindAll();
+                provider.unbindAll();
 
-                cameraProvider.bindToLifecycle(
+                provider.bindToLifecycle(
                         this,
-                        cameraSelector,
-                        preview
+                        selector,
+                        preview,
+                        imageCapture
                 );
 
                 statusText.setText("● CAMERA READY");
 
+                captureButton.setEnabled(true);
+
             } catch (ExecutionException | InterruptedException e) {
 
-                statusText.setText("Camera failed to start");
+                statusText.setText("Camera error");
                 Toast.makeText(
                         this,
-                        "Camera error: " + e.getMessage(),
+                        e.getMessage(),
                         Toast.LENGTH_LONG
                 ).show();
             }
 
         }, ContextCompat.getMainExecutor(this));
+    }
+
+    private void takePhoto() {
+
+        if (imageCapture == null) {
+            Toast.makeText(
+                    this,
+                    "Camera is not ready",
+                    Toast.LENGTH_SHORT
+            ).show();
+            return;
+        }
+
+        captureButton.setEnabled(false);
+        statusText.setText("Taking photo...");
+
+        String filename = "Sphere360_" +
+                new SimpleDateFormat(
+                        "yyyyMMdd_HHmmss",
+                        Locale.US
+                ).format(System.currentTimeMillis());
+
+        ContentValues values = new ContentValues();
+        values.put(
+                MediaStore.Images.Media.DISPLAY_NAME,
+                filename
+        );
+        values.put(
+                MediaStore.Images.Media.MIME_TYPE,
+                "image/jpeg"
+        );
+        values.put(
+                MediaStore.Images.Media.RELATIVE_PATH,
+                "Pictures/Sphere360"
+        );
+
+        ImageCapture.OutputFileOptions options =
+                new ImageCapture.OutputFileOptions.Builder(
+                        getContentResolver(),
+                        MediaStore.Images.Media.EXTERNAL_CONTENT_URI,
+                        values
+                ).build();
+
+        imageCapture.takePicture(
+                options,
+                ContextCompat.getMainExecutor(this),
+                new ImageCapture.OnImageSavedCallback() {
+
+                    @Override
+                    public void onImageSaved(
+                            @NonNull ImageCapture.OutputFileResults result) {
+
+                        statusText.setText("● CAMERA READY");
+                        captureButton.setEnabled(true);
+
+                        Toast.makeText(
+                                MainActivity.this,
+                                "Photo saved to Gallery!",
+                                Toast.LENGTH_LONG
+                        ).show();
+                    }
+
+                    @Override
+                    public void onError(
+                            @NonNull ImageCaptureException error) {
+
+                        statusText.setText("Photo capture failed");
+                        captureButton.setEnabled(true);
+
+                        Toast.makeText(
+                                MainActivity.this,
+                                error.getMessage(),
+                                Toast.LENGTH_LONG
+                        ).show();
+                    }
+                }
+        );
     }
 
     @Override
@@ -183,14 +273,7 @@ public class MainActivity extends AppCompatActivity {
                 startCamera();
 
             } else {
-
                 statusText.setText("Camera permission required");
-
-                Toast.makeText(
-                        this,
-                        "Please allow camera permission",
-                        Toast.LENGTH_LONG
-                ).show();
             }
         }
     }
