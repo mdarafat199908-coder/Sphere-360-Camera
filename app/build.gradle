@@ -1,8 +1,5 @@
-plugins {
-    id 'com.android.application'
-}
-
-android {
+apply plugin: 'com.android.application'
+androididandroid {
     namespace 'com.sphere360.camera'
     compileSdk 35
 
