@@ -13,6 +13,7 @@ import android.provider.MediaStore;
 import android.view.Gravity;
 import android.view.ScaleGestureDetector;
 import android.widget.FrameLayout;
+import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.SeekBar;
 import android.widget.TextView;
@@ -47,6 +48,10 @@ public class MainActivity extends AppCompatActivity {
     private TextView statusText;
     private TextView zoomText;
     private SeekBar zoomBar;
+
+    // Latest photo thumbnail
+    private ImageView galleryPreview;
+    private Uri lastPhotoUri;
 
     private ImageCapture imageCapture;
     private Camera camera;
@@ -140,7 +145,7 @@ public class MainActivity extends AppCompatActivity {
         root.setOrientation(LinearLayout.VERTICAL);
         root.setBackgroundColor(BG);
 
-        // TOP BAR - NO APP NAME
+        // TOP BAR
 
         FrameLayout top = new FrameLayout(this);
 
@@ -326,16 +331,36 @@ public class MainActivity extends AppCompatActivity {
         bottom.setBackgroundColor(
                 Color.rgb(12, 13, 22));
 
-        // GALLERY BUTTON
+        // LATEST PHOTO THUMBNAIL
 
-        TextView gallery = circleButton("▧", 27);
+        galleryPreview = new ImageView(this);
 
-        bottom.addView(gallery,
+        galleryPreview.setImageResource(
+                android.R.drawable.ic_menu_gallery);
+
+        galleryPreview.setColorFilter(WHITE);
+
+        galleryPreview.setScaleType(
+                ImageView.ScaleType.CENTER_CROP);
+
+        galleryPreview.setBackground(
+                shape(Color.rgb(35, 35, 42),
+                        100, 2, Color.GRAY));
+
+        galleryPreview.setClipToOutline(true);
+
+        bottom.addView(galleryPreview,
                 new LinearLayout.LayoutParams(
                         dp(64), dp(64)));
 
-        gallery.setOnClickListener(
-                v -> openGallery());
+        galleryPreview.setOnClickListener(v -> {
+
+            if (lastPhotoUri != null) {
+                openImage(lastPhotoUri);
+            } else {
+                openGallery();
+            }
+        });
 
         ViewSpace(bottom);
 
@@ -651,6 +676,17 @@ public class MainActivity extends AppCompatActivity {
                     public void onImageSaved(
                             @NonNull ImageCapture.OutputFileResults result) {
 
+                        lastPhotoUri = result.getSavedUri();
+
+                        if (lastPhotoUri != null &&
+                                galleryPreview != null) {
+
+                            galleryPreview.setImageURI(
+                                    lastPhotoUri);
+
+                            galleryPreview.clearColorFilter();
+                        }
+
                         statusText.setText(
                                 "● CAMERA READY");
 
@@ -673,6 +709,32 @@ public class MainActivity extends AppCompatActivity {
                                 Toast.LENGTH_LONG).show();
                     }
                 });
+    }
+
+    // OPEN SELECTED IMAGE
+
+    private void openImage(Uri uri) {
+
+        try {
+
+            Intent intent =
+                    new Intent(Intent.ACTION_VIEW);
+
+            intent.setDataAndType(
+                    uri, "image/*");
+
+            intent.addFlags(
+                    Intent.FLAG_GRANT_READ_URI_PERMISSION);
+
+            startActivity(intent);
+
+        } catch (Exception e) {
+
+            Toast.makeText(
+                    this,
+                    "Cannot open image",
+                    Toast.LENGTH_SHORT).show();
+        }
     }
 
     // OPEN GALLERY
@@ -720,27 +782,7 @@ public class MainActivity extends AppCompatActivity {
             Uri uri = data.getData();
 
             if (uri != null) {
-
-                Intent viewIntent =
-                        new Intent(Intent.ACTION_VIEW);
-
-                viewIntent.setDataAndType(
-                        uri, "image/*");
-
-                viewIntent.addFlags(
-                        Intent.FLAG_GRANT_READ_URI_PERMISSION);
-
-                try {
-
-                    startActivity(viewIntent);
-
-                } catch (Exception e) {
-
-                    Toast.makeText(
-                            this,
-                            "Cannot open image",
-                            Toast.LENGTH_SHORT).show();
-                }
+                openImage(uri);
             }
         }
     }
@@ -831,4 +873,4 @@ public class MainActivity extends AppCompatActivity {
             shutterSound.release();
         }
     }
-        }
+    }
