@@ -1,5 +1,4 @@
-
-apply plugin: 'com.android.application'
+হ্যাঁ apply plugin: 'com.android.application'
 
 android {
     namespace 'com.sphere360.camera'
@@ -28,4 +27,7 @@ dependencies {
     implementation "androidx.camera:camera-camera2:$camerax"
     implementation "androidx.camera:camera-lifecycle:$camerax"
     implementation "androidx.camera:camera-view:$camerax"
+
+    // OpenCV image processing
+    implementation 'org.opencv:opencv:4.13.0'
 }
