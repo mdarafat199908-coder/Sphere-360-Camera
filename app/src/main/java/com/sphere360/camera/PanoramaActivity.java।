@@ -1,0 +1,376 @@
+package com.sphere360.camera;
+
+import android.Manifest;
+import android.content.pm.PackageManager;
+import android.graphics.Color;
+import android.os.Bundle;
+import android.os.Environment;
+import android.view.Gravity;
+import android.widget.FrameLayout;
+import android.widget.LinearLayout;
+import android.widget.TextView;
+import android.widget.Toast;
+
+import androidx.annotation.NonNull;
+import androidx.appcompat.app.AppCompatActivity;
+import androidx.camera.core.CameraSelector;
+import androidx.camera.core.Preview;
+import androidx.camera.lifecycle.ProcessCameraProvider;
+import androidx.camera.video.FileOutputOptions;
+import androidx.camera.video.PendingRecording;
+import androidx.camera.video.Quality;
+import androidx.camera.video.QualitySelector;
+import androidx.camera.video.Recorder;
+import androidx.camera.video.Recording;
+import androidx.camera.video.VideoCapture;
+import androidx.camera.video.VideoRecordEvent;
+import androidx.camera.view.PreviewView;
+import androidx.core.app.ActivityCompat;
+import androidx.core.content.ContextCompat;
+
+import com.google.common.util.concurrent.ListenableFuture;
+
+import java.io.File;
+import java.text.SimpleDateFormat;
+import java.util.Date;
+import java.util.Locale;
+import java.util.concurrent.ExecutionException;
+
+public class PanoramaActivity extends AppCompatActivity {
+
+    private static final int PERMISSION_REQUEST = 301;
+
+    private PreviewView previewView;
+    private TextView recordButton;
+    private TextView statusText;
+
+    private VideoCapture<Recorder> videoCapture;
+    private Recording recording;
+
+    private boolean isRecording = false;
+
+    private final int BG = Color.rgb(5, 5, 8);
+    private final int PURPLE = Color.rgb(112, 65, 255);
+
+    private int dp(float value) {
+        return (int) (value *
+                getResources().getDisplayMetrics().density);
+    }
+
+    @Override
+    protected void onCreate(Bundle savedInstanceState) {
+        super.onCreate(savedInstanceState);
+
+        getWindow().setStatusBarColor(Color.BLACK);
+        getWindow().setNavigationBarColor(Color.BLACK);
+
+        createInterface();
+
+        if (checkPermissions()) {
+            startCamera();
+        } else {
+            ActivityCompat.requestPermissions(
+                    this,
+                    new String[]{
+                            Manifest.permission.CAMERA
+                    },
+                    PERMISSION_REQUEST
+            );
+        }
+    }
+
+    private boolean checkPermissions() {
+        return ContextCompat.checkSelfPermission(
+                this,
+                Manifest.permission.CAMERA
+        ) == PackageManager.PERMISSION_GRANTED;
+    }
+
+    private void createInterface() {
+
+        LinearLayout root = new LinearLayout(this);
+        root.setOrientation(LinearLayout.VERTICAL);
+        root.setBackgroundColor(BG);
+
+        // TOP BAR
+
+        TextView title = new TextView(this);
+        title.setText("360° VIDEO CAPTURE");
+        title.setTextColor(Color.WHITE);
+        title.setTextSize(18);
+        title.setGravity(Gravity.CENTER);
+        title.setTypeface(null,
+                android.graphics.Typeface.BOLD);
+
+        root.addView(title,
+                new LinearLayout.LayoutParams(
+                        -1, dp(60)));
+
+        // CAMERA PREVIEW
+
+        FrameLayout frame = new FrameLayout(this);
+
+        previewView = new PreviewView(this);
+
+        previewView.setImplementationMode(
+                PreviewView.ImplementationMode.COMPATIBLE);
+
+        previewView.setScaleType(
+                PreviewView.ScaleType.FILL_CENTER);
+
+        frame.addView(previewView,
+                new FrameLayout.LayoutParams(-1, -1));
+
+        root.addView(frame,
+                new LinearLayout.LayoutParams(
+                        -1, 0, 1f));
+
+        // STATUS
+
+        statusText = new TextView(this);
+        statusText.setText("● CAMERA STARTING");
+        statusText.setTextColor(Color.GREEN);
+        statusText.setTextSize(16);
+        statusText.setGravity(Gravity.CENTER);
+
+        root.addView(statusText,
+                new LinearLayout.LayoutParams(
+                        -1, dp(55)));
+
+        // INSTRUCTION
+
+        TextView instruction = new TextView(this);
+        instruction.setText(
+                "ধীরে ধীরে চারপাশের দৃশ্য ধারণ করুন");
+        instruction.setTextColor(Color.WHITE);
+        instruction.setTextSize(14);
+        instruction.setGravity(Gravity.CENTER);
+
+        root.addView(instruction,
+                new LinearLayout.LayoutParams(
+                        -1, dp(45)));
+
+        // RECORD BUTTON
+
+        recordButton = new TextView(this);
+        recordButton.setText("●");
+        recordButton.setTextColor(Color.WHITE);
+        recordButton.setTextSize(35);
+        recordButton.setGravity(Gravity.CENTER);
+        recordButton.setBackgroundColor(PURPLE);
+
+        LinearLayout.LayoutParams buttonParams =
+                new LinearLayout.LayoutParams(
+                        dp(82), dp(82));
+
+        buttonParams.gravity = Gravity.CENTER;
+        buttonParams.bottomMargin = dp(20);
+
+        root.addView(recordButton, buttonParams);
+
+        recordButton.setOnClickListener(v -> {
+            if (isRecording) {
+                stopRecording();
+            } else {
+                startRecording();
+            }
+        });
+
+        setContentView(root);
+    }
+
+    // START CAMERA
+
+    private void startCamera() {
+
+        statusText.setText("● CAMERA STARTING");
+
+        ListenableFuture<ProcessCameraProvider> future =
+                ProcessCameraProvider.getInstance(this);
+
+        future.addListener(() -> {
+
+            try {
+
+                ProcessCameraProvider provider =
+                        future.get();
+
+                Preview preview =
+                        new Preview.Builder().build();
+
+                preview.setSurfaceProvider(
+                        previewView.getSurfaceProvider());
+
+                Recorder recorder =
+                        new Recorder.Builder()
+                                .setQualitySelector(
+                                        QualitySelector.from(
+                                                Quality.HD))
+                                .build();
+
+                videoCapture =
+                        VideoCapture.withOutput(recorder);
+
+                provider.unbindAll();
+
+                provider.bindToLifecycle(
+                        this,
+                        CameraSelector.DEFAULT_BACK_CAMERA,
+                        preview,
+                        videoCapture
+                );
+
+                statusText.setText("● CAMERA READY");
+
+            } catch (ExecutionException |
+                     InterruptedException |
+                     Exception e) {
+
+                statusText.setText("CAMERA ERROR");
+
+                Toast.makeText(
+                        this,
+                        "Camera error: " + e.getMessage(),
+                        Toast.LENGTH_LONG).show();
+            }
+
+        }, ContextCompat.getMainExecutor(this));
+    }
+
+    // START RECORDING
+
+    private void startRecording() {
+
+        if (videoCapture == null) {
+            Toast.makeText(
+                    this,
+                    "Camera is not ready",
+                    Toast.LENGTH_SHORT).show();
+            return;
+        }
+
+        File folder = new File(
+                getExternalFilesDir(
+                        Environment.DIRECTORY_MOVIES),
+                "Sphere360");
+
+        if (!folder.exists() && !folder.mkdirs()) {
+            Toast.makeText(
+                    this,
+                    "Cannot create video folder",
+                    Toast.LENGTH_SHORT).show();
+            return;
+        }
+
+        String filename =
+                "Sphere360_" +
+                new SimpleDateFormat(
+                        "yyyyMMdd_HHmmss",
+                        Locale.US).format(new Date()) +
+                ".mp4";
+
+        File file = new File(folder, filename);
+
+        FileOutputOptions outputOptions =
+                new FileOutputOptions.Builder(file).build();
+
+        PendingRecording pending =
+                videoCapture.getOutput()
+                        .prepareRecording(
+                                this,
+                                outputOptions);
+
+        recording = pending.start(
+                ContextCompat.getMainExecutor(this),
+                event -> {
+
+                    if (event instanceof
+                            VideoRecordEvent.Start) {
+
+                        isRecording = true;
+
+                        recordButton.setText("■");
+                        statusText.setText(
+                                "● RECORDING");
+
+                    } else if (event instanceof
+                            VideoRecordEvent.Finalize) {
+
+                        VideoRecordEvent.Finalize result =
+                                (VideoRecordEvent.Finalize) event;
+
+                        isRecording = false;
+                        recording = null;
+
+                        recordButton.setText("●");
+
+                        if (result.hasError()) {
+
+                            statusText.setText(
+                                    "RECORDING FAILED");
+
+                            Toast.makeText(
+                                    this,
+                                    "Video recording failed",
+                                    Toast.LENGTH_LONG).show();
+
+                        } else {
+
+                            statusText.setText(
+                                    "● VIDEO SAVED");
+
+                            Toast.makeText(
+                                    this,
+                                    "Video saved: " + filename,
+                                    Toast.LENGTH_LONG).show();
+                        }
+                    }
+                });
+    }
+
+    // STOP RECORDING
+
+    private void stopRecording() {
+
+        if (recording != null) {
+            recording.stop();
+            statusText.setText("● SAVING VIDEO...");
+        }
+    }
+
+    @Override
+    public void onRequestPermissionsResult(
+            int requestCode,
+            @NonNull String[] permissions,
+            @NonNull int[] grantResults) {
+
+        super.onRequestPermissionsResult(
+                requestCode,
+                permissions,
+                grantResults);
+
+        if (requestCode == PERMISSION_REQUEST) {
+
+            if (grantResults.length > 0 &&
+                    grantResults[0] ==
+                            PackageManager.PERMISSION_GRANTED) {
+
+                startCamera();
+
+            } else {
+
+                statusText.setText(
+                        "CAMERA PERMISSION REQUIRED");
+            }
+        }
+    }
+
+    @Override
+    protected void onStop() {
+        super.onStop();
+
+        if (recording != null) {
+            stopRecording();
+        }
+    }
+}
