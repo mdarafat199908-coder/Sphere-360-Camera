@@ -1,4 +1,4 @@
-হ্যাঁ apply plugin: 'com.android.application'
+apply plugin: 'com.android.application'
 
 android {
     namespace 'com.sphere360.camera'
